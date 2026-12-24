@@ -29,12 +29,12 @@ logger = logging.getLogger(__name__)
 
 def dispatch_of(model) -> Optional["NeuronMegakernelDispatch"]:
     """The model's installed Neuron megakernel dispatch, or None (the model's own host serves it)."""
-    dispatch = upstream.lifecycle().oot_megakernel_dispatch(model)
+    dispatch = upstream.lifecycle().megakernel_dispatch(model)
     return dispatch if isinstance(dispatch, NeuronMegakernelDispatch) else None
 
 
 def built_megakernel(model):
-    return upstream.lifecycle().oot_built_megakernel(model)
+    return upstream.lifecycle().built_megakernel(model)
 
 
 def _gather_tp(value) -> list:

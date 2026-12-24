@@ -10,7 +10,7 @@ optional draft entries). The host adds nothing to the structs; a Neuron step is 
 from __future__ import annotations
 
 from functools import cache
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any, Optional
 
 try:
@@ -48,10 +48,17 @@ def require() -> Any:
 
 
 @cache
-def lifecycle() -> ModuleType:
-    """Load SRT's lifecycle on first use. The pinned v3 image has a single megakernel module."""
+def lifecycle() -> ModuleType | SimpleNamespace:
+    """Expose the v6 accessor names on both the pinned image and the upstream stack."""
     if require().MEGAKERNEL_API_VERSION == 3:
-        from sglang.srt.kernel_plugins import megakernel as module
-    else:
-        from sglang.srt.kernel_plugins.megakernel import lifecycle as module
+        from sglang.srt.kernel_plugins import megakernel
+
+        return SimpleNamespace(
+            built_megakernel=megakernel.oot_built_megakernel,
+            megakernel_dispatch=megakernel.oot_megakernel_dispatch,
+            megakernel_pool_layout=megakernel.oot_megakernel_pool_layout,
+        )
+
+    from sglang.srt.kernel_plugins.megakernel import lifecycle as module
+
     return module
