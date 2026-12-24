@@ -9,6 +9,8 @@ optional draft entries). The host adds nothing to the structs; a Neuron step is 
 """
 from __future__ import annotations
 
+from functools import cache
+from types import ModuleType
 from typing import Any, Optional
 
 try:
@@ -43,3 +45,13 @@ def require() -> Any:
     if not available():
         raise RuntimeError(unavailable_reason())
     return _spec
+
+
+@cache
+def lifecycle() -> ModuleType:
+    """Load SRT's lifecycle on first use. The pinned v3 image has a single megakernel module."""
+    if require().MEGAKERNEL_API_VERSION == 3:
+        from sglang.srt.kernel_plugins import megakernel as module
+    else:
+        from sglang.srt.kernel_plugins.megakernel import lifecycle as module
+    return module

@@ -232,7 +232,7 @@ The host imports version 3 of the shared contract from `sglang.kernels.plugin_ke
 
 | Responsibility | Owner |
 |---|---|
-| Registry and provider selection | SGLang's shared registry and `sglang.srt.kernel_plugins.megakernel` select the provider. Neuron supplies the target and registers the shipped specs. |
+| Registry and provider selection | SGLang's shared registry and `sglang.srt.kernel_plugins.megakernel.lifecycle` select the provider. Neuron supplies the target and registers the shipped specs. |
 | Build, pool layout and dispatch | SGLang builds the provider after model load and uses its layout when sizing and creating KV pools. `NeuronSRTPlatform` supplies the KV pool classes and whole-step dispatch. SGLang's eager runner calls that dispatch. |
 | Request validation | SGLang calls the provider validator before admitting the request. Qwen3.5 rejects unsupported sampling and logprobs. |
 | DP-attention cohort | SGLang gathers request counts and prefix metadata when requested by the provider, then carries the snapshot onto `ForwardBatch.mlp_sync_batch_metadata`. The Qwen3.5 planner reads that snapshot. |

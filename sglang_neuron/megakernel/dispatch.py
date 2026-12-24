@@ -22,22 +22,19 @@ from __future__ import annotations
 import logging
 from typing import Callable, Optional
 
+from . import upstream
 from .built import NeuronBuiltMegakernel
 
 logger = logging.getLogger(__name__)
 
 def dispatch_of(model) -> Optional["NeuronMegakernelDispatch"]:
     """The model's installed Neuron megakernel dispatch, or None (the model's own host serves it)."""
-    from sglang.srt.kernel_plugins.megakernel import oot_megakernel_dispatch
-
-    dispatch = oot_megakernel_dispatch(model)
+    dispatch = upstream.lifecycle().oot_megakernel_dispatch(model)
     return dispatch if isinstance(dispatch, NeuronMegakernelDispatch) else None
 
 
 def built_megakernel(model):
-    from sglang.srt.kernel_plugins.megakernel import oot_built_megakernel
-
-    return oot_built_megakernel(model)
+    return upstream.lifecycle().oot_built_megakernel(model)
 
 
 def _gather_tp(value) -> list:
@@ -94,10 +91,8 @@ def check_declared(model) -> None:
                                f"{dispatch.built.name} was installed on it")
         return
     if dispatch is None:
-        from .upstream import FLAG
-
         raise ValueError(f"{type(model).__name__} serves this configuration through its megakernel spec {spec.name}, "
-                         f"which SGLang installs under {FLAG}: launch with {FLAG}")
+                         f"which SGLang installs under {upstream.FLAG}: launch with {upstream.FLAG}")
     if dispatch.built.name != spec.name:
         raise RuntimeError(f"{type(model).__name__} declares the megakernel spec {spec.name}, and SGLang installed "
                            f"{dispatch.built.name} from its registry")
