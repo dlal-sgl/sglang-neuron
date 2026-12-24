@@ -390,7 +390,7 @@ def spec():
 
     contract = upstream.require()
     api_version = contract.MEGAKERNEL_API_VERSION
-    if api_version == 5:
+    if api_version == 6:
         # The platform uses torch.compile for graph runners. HiCache reads the
         # host pools before the prefill graph starts.
         requires = {

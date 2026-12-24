@@ -19,10 +19,10 @@ except Exception as _err:  # noqa: BLE001 -- a tree older than the contract; ref
 else:
     _IMPORT_ERROR = None
 
-# API v3 is used by the current image pin. API v5 is used by the upstream stack.
-SUPPORTED_API_VERSIONS = (3, 5)
+# API v3 is used by the current image pin. API v6 is used by the upstream stack.
+SUPPORTED_API_VERSIONS = (3, 6)
 # The SGLang flag under which SGLang's binding installs a megakernel (the platform seams route it to this host).
-FLAG = "--enable-nvidia-megakernel"
+FLAG = "--enable-nvidia-megakernel" if getattr(_spec, "MEGAKERNEL_API_VERSION", None) == 3 else "--enable-megakernel"
 
 
 def available() -> bool:

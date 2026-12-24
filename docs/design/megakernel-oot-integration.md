@@ -48,7 +48,8 @@ builds from a loaded model, and how the runtime plans and runs a step.
 | --- | --- |
 | v2 at `43881a7` | `MegakernelSpec.build(model, hf_config, context)` returns a `BuiltMegakernel` with `plan` and `forward` for covered steps. The binding stores the built object directly on the model. Neuron supplies its post-pool preparation and eager dispatch through patches. |
 | v3 at `a3f0bff5ba` | The binding stores an installed record and exposes the built object through `built_megakernel(model)`. A spec can supply an idempotent `prepare(built, view)` after pool allocation and opt into additional entry points, including prefill and tensor-entry verify. Built objects must expose `speculative_runtime_hooks`, which can be `None`. |
-| v5 in the upstream stack | Providers opt into concrete resolved launch settings through `Requirements.server_args`. Worker checks still use the assigned device and loaded model. The Neuron provider also supports the v3 contract on the image pin. |
+| v5 in SGLang #53199 | Providers opt into concrete resolved launch settings through `Requirements.server_args`. Worker checks still use the assigned device and loaded model. |
+| v6 in the upstream stack | SGLang #53207 moves NVIDIA-only fields to the provider and gives each binding its own preparation view. Neuron targets v6 with request validation (#53208) and cohort metadata (#53209), and keeps v3 for the current image pin. |
 
 The cutover updates the adapter's version check, built objects, installed-object
 lookups, and preparation wiring as one unit. Neuron can leave optional v3
@@ -114,7 +115,7 @@ API, or rejects the resolved configuration fails startup with its reason.
 - Land the NVIDIA companion first so it can run on both the old and shared
   spec paths. SGLang #53199 moves the contract and registry into
   `sglang.kernels.plugin_kernels.megakernel.spec` and removes the old import
-  path. CUDA images using API v5 need the migrated NVIDIA provider. AMD
+  path. Upgrade the NVIDIA provider before switching CUDA images from API v5 to v6. AMD
   continues to use its `MonoSpec` contract.
   Extend
   `register(architecture=..., path=...)` with an optional target and update
