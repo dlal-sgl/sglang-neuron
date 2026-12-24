@@ -182,8 +182,9 @@ prefill stages' overflow check moves from before the boundary send to the result
 
 ## Configuration
 
-SGLang selects the registered Neuron provider automatically. Existing Neuron launches can still pass
-`--enable-nvidia-megakernel` as a deprecated compatibility alias. The plugin registers its specs at load through
+On the pinned v3 image, SGLang selects the Neuron provider automatically and accepts the legacy
+`--enable-nvidia-megakernel` flag. With the v6 stack, pass `--enable-megakernel` on each server.
+The plugin registers its specs at load through
 `sglang.kernels.plugin_kernels.megakernel.spec.register(architecture=..., path="module:attr", target="trn3")`.
 An architecture-default registration omits `target`. The shipped specs are listed in `megakernel/registry.py`.
 
@@ -196,6 +197,24 @@ An architecture-default registration omits `target`. The shipped specs are liste
 A model's spec registers in `megakernel/registry.py` (`SPECS`) with its programs and pool layout, and its row goes
 here. Spec modules export their spec lazily via a module `__getattr__`, so importing one without its device
 dependencies raises only when the spec itself is accessed.
+
+### Qwen3.5 launch checks
+
+The pinned v3 binding checks the model's feature declarations. On v6 the
+[Qwen3.5 spec](../../sglang_neuron/models/qwen35/megakernel.py) declares allowed values in
+`Requirements.server_args` and checks ranges, LoRA paths and model layout in the configuration callback.
+These checks apply only to this megakernel. The Neuron platform still checks model and runtime support.
+
+- Each server runs on one node with one pipeline stage. The two-node recipe runs one prefill server
+  and one decode server. Expert parallelism spans all ranks, with attention DP and a compiled graph per role.
+- Use the Neuron KV context-parallel setting on decode. SGLang context parallelism, expert load balancing,
+  single-batch and two-batch overlap, speculative decoding and LoRA are unsupported.
+- The kernel cannot return routed expert IDs or indexer top-k results. HiSparse, memory saver, CPU weight
+  backup and offload, deterministic inference and on-policy training targets are unsupported.
+- HiCache and other KV offload options remain subject to the platform's cache and role checks.
+
+Run the [CPU launch tests](../../tests/test_qwen35_megakernel_launch.py) against either supported SGLang checkout
+with `python -m unittest discover -s tests -p test_qwen35_megakernel_launch.py`.
 
 ## Limitations
 

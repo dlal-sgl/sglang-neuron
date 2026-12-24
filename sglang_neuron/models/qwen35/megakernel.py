@@ -93,6 +93,24 @@ def _served_paged() -> bool:
     return args is not None and paged_launch(args)
 
 
+def _v6_config_disable_reasons(cfg, hf_config) -> list:
+    """Check ranges and list-valued options that Requirements.server_args cannot express."""
+    reasons = []
+    # Each PD role is a single server. Neuron's KV_CP_ENV shards KV within a
+    # replica on decode, independently of SGLang's context parallel groups.
+    for name in ("pp_size", "nnodes", "attn_cp_size", "dcp_size"):
+        if (getattr(cfg, name) or 1) > 1:
+            reasons.append(f"{NAME} requires --{name.replace('_', '-')} 1")
+    for name in ("cpu_offload_gb", "offload_group_size"):
+        if (getattr(cfg, name) or 0) > 0:
+            reasons.append(f"{NAME} does not support --{name.replace('_', '-')}")
+    if cfg.enable_lora or cfg.lora_paths:
+        reasons.append(f"{NAME} does not support --enable-lora or --lora-paths")
+    if cfg.rl_on_policy_target:
+        reasons.append(f"{NAME} does not support --rl-on-policy-target")
+    return reasons + config_disable_reasons(cfg, hf_config)
+
+
 def config_disable_reasons(server_args, hf_config) -> list:
     """Every reason the resolved server arguments cannot serve the giga decode (module docstring)."""
     from .config import Qwen35Dims, Qwen35Layout
@@ -391,19 +409,30 @@ def spec():
     contract = upstream.require()
     api_version = contract.MEGAKERNEL_API_VERSION
     if api_version == 6:
-        # The platform uses torch.compile for graph runners. HiCache reads the
-        # host pools before the prefill graph starts.
+        # v6 leaves omitted options to the provider. Keep the v3 restrictions
+        # local to this model. The existing layout checks handle DP, EP and PD.
+        disabled = frozenset({False, None})
         requires = {
             "device_targets": frozenset({"trn3"}),
-            "server_args": dict.fromkeys((
-                "attn_dp_size", "ep_size", "disaggregation_mode",
-                "enable_torch_compile", "enable_hierarchical_cache",
-                "disaggregation_decode_enable_offload_kvcache", "enable_lmcache",
-                "enable_flexkv",
-            ), frozenset()),
+            "server_args": {
+                "speculative_algorithm": frozenset({None}),
+                "enable_eplb": disabled,
+                "enable_prefill_cp": disabled,
+                "enable_two_batch_overlap": disabled,
+                "enable_single_batch_overlap": disabled,
+                "enable_return_routed_experts": disabled,
+                "enable_return_indexer_topk": disabled,
+                "enable_hisparse": disabled,
+                "enable_memory_saver": disabled,
+                "enable_weights_cpu_backup": disabled,
+                "enable_deterministic_inference": disabled,
+            },
         }
+        check_config = _v6_config_disable_reasons
         legacy = {}
     else:
+        # The pinned image checks its feature declarations before calling the model.
+        check_config = config_disable_reasons
         requires = {"isas": frozenset({"trn3"})}
         feature = getattr(contract, "Feature")
         legacy = {"features": frozenset({
@@ -428,7 +457,7 @@ def spec():
         api_version=api_version,
         **legacy,
         model_disable_reasons=model_disable_reasons,
-        config_disable_reasons=config_disable_reasons,
+        config_disable_reasons=check_config,
         request_disable_reasons=request_disable_reasons,
         mlp_sync_cohort_metadata=True,
     )
